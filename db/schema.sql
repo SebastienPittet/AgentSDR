@@ -1246,6 +1246,53 @@ CREATE TABLE public.calling_stations (
 );
 
 --
+-- Name: campaign_transfer_runs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.campaign_transfer_runs (
+    organization_id uuid NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    transfer_id uuid NOT NULL,
+    source_channel text NOT NULL,
+    source_lead_id text NOT NULL,
+    person_id uuid NOT NULL,
+    target_channel text NOT NULL,
+    target_campaign_id text NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    reason text,
+    attempts integer DEFAULT 0 NOT NULL,
+    next_attempt_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT campaign_transfer_runs_source_channel_chk CHECK ((source_channel = ANY (ARRAY['email'::text, 'linkedin'::text, 'whatsapp'::text]))),
+    CONSTRAINT campaign_transfer_runs_status_chk CHECK ((status = ANY (ARRAY['pending'::text, 'transferred'::text, 'skipped'::text, 'failed'::text]))),
+    CONSTRAINT campaign_transfer_runs_target_channel_chk CHECK ((target_channel = ANY (ARRAY['email'::text, 'linkedin'::text, 'whatsapp'::text])))
+);
+
+--
+-- Name: campaign_transfers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.campaign_transfers (
+    organization_id uuid NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    source_channel text NOT NULL,
+    source_campaign_id text NOT NULL,
+    target_channel text NOT NULL,
+    target_campaign_id text NOT NULL,
+    delay_hours integer DEFAULT 72 NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    applies_from timestamp with time zone DEFAULT now() NOT NULL,
+    created_by text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT campaign_transfers_delay_chk CHECK (((delay_hours >= 0) AND (delay_hours <= 2160))),
+    CONSTRAINT campaign_transfers_not_self_chk CHECK ((NOT ((source_channel = target_channel) AND (source_campaign_id = target_campaign_id)))),
+    CONSTRAINT campaign_transfers_source_channel_chk CHECK ((source_channel = ANY (ARRAY['email'::text, 'linkedin'::text, 'whatsapp'::text]))),
+    CONSTRAINT campaign_transfers_target_channel_chk CHECK ((target_channel = ANY (ARRAY['email'::text, 'linkedin'::text, 'whatsapp'::text])))
+);
+
+--
 -- Name: campaigns; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3346,6 +3393,20 @@ ALTER TABLE ONLY public.calling_stations
     ADD CONSTRAINT calling_stations_pkey PRIMARY KEY (id);
 
 --
+-- Name: campaign_transfer_runs campaign_transfer_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.campaign_transfer_runs
+    ADD CONSTRAINT campaign_transfer_runs_pkey PRIMARY KEY (id);
+
+--
+-- Name: campaign_transfers campaign_transfers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.campaign_transfers
+    ADD CONSTRAINT campaign_transfers_pkey PRIMARY KEY (id);
+
+--
 -- Name: campaigns campaigns_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4524,6 +4585,24 @@ CREATE INDEX calling_stations_organization_idx ON public.calling_stations USING 
 --
 
 CREATE UNIQUE INDEX calling_stations_proxy_uq ON public.calling_stations USING btree (proxy_id) WHERE (proxy_id IS NOT NULL);
+
+--
+-- Name: campaign_transfer_runs_source_lead_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX campaign_transfer_runs_source_lead_uq ON public.campaign_transfer_runs USING btree (organization_id, source_channel, source_lead_id);
+
+--
+-- Name: campaign_transfer_runs_transfer_status_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX campaign_transfer_runs_transfer_status_idx ON public.campaign_transfer_runs USING btree (transfer_id, status);
+
+--
+-- Name: campaign_transfers_source_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX campaign_transfers_source_uq ON public.campaign_transfers USING btree (organization_id, source_channel, source_campaign_id);
 
 --
 -- Name: campaigns_organization_idx; Type: INDEX; Schema: public; Owner: -
@@ -6033,6 +6112,34 @@ ALTER TABLE ONLY public.calling_stations
 
 ALTER TABLE ONLY public.calling_stations
     ADD CONSTRAINT calling_stations_proxy_fk FOREIGN KEY (proxy_id) REFERENCES public.calling_proxies(id) ON DELETE SET NULL;
+
+--
+-- Name: campaign_transfer_runs campaign_transfer_runs_organization_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.campaign_transfer_runs
+    ADD CONSTRAINT campaign_transfer_runs_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES public.organizations(id);
+
+--
+-- Name: campaign_transfer_runs campaign_transfer_runs_person_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.campaign_transfer_runs
+    ADD CONSTRAINT campaign_transfer_runs_person_id_fkey FOREIGN KEY (person_id) REFERENCES public.people(id) ON DELETE CASCADE;
+
+--
+-- Name: campaign_transfer_runs campaign_transfer_runs_transfer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.campaign_transfer_runs
+    ADD CONSTRAINT campaign_transfer_runs_transfer_id_fkey FOREIGN KEY (transfer_id) REFERENCES public.campaign_transfers(id) ON DELETE CASCADE;
+
+--
+-- Name: campaign_transfers campaign_transfers_organization_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.campaign_transfers
+    ADD CONSTRAINT campaign_transfers_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES public.organizations(id);
 
 --
 -- Name: campaigns campaigns_organization_fk; Type: FK CONSTRAINT; Schema: public; Owner: -

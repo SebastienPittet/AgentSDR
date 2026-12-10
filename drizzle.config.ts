@@ -115,6 +115,9 @@ const OWNED_TABLES = [
   "grid_providers",
   "channel_settings",
   "api_keys",
+  // Campaign transfers (src/lib/campaigns/schema.ts)
+  "campaign_transfers",
+  "campaign_transfer_runs",
   // Meetings & calls (src/lib/meetings/schema.ts)
   "member_connections",
   "calendar_events",

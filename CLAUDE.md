@@ -39,6 +39,7 @@ Drizzle table definitions live in domain-scoped files, not one central schema:
 
 - `src/lib/schema.ts` — the entry point `drizzle.config.ts` points at
 - `src/lib/outreach/schema.ts` — campaigns, leads, mailboxes, emails
+- `src/lib/campaigns/schema.ts` — campaign transfers (`docs/campaigns/transfers-plan.md`)
 - `src/lib/crm/schema.ts` — CRM workflow, conversations, sequences, and knowledge
 - `src/lib/inbox/schema.ts` — Master Inbox and inbound-delivery diagnostics
 - `src/lib/qualification/schema.ts` — domain qualification

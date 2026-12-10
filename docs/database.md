@@ -16,6 +16,7 @@ the entry point (`drizzle.config.ts` points at it) and re-exports the rest.
 |---|---|
 | `src/lib/auth/schema.ts` | Better Auth: users, sessions, accounts, verifications, organizations, members, invitations, teams, team_members |
 | `src/lib/outreach/schema.ts` | Email campaigns, leads, mailboxes, emails, send queue, suppression list |
+| `src/lib/campaigns/schema.ts` | Campaign transfers: where a campaign's finished leads go next, and the ledger of each lead moved |
 | `src/lib/crm/schema.ts` | CRM workflow, conversations, sequences, knowledge |
 | `src/lib/inbox/schema.ts` | Master Inbox and inbound-delivery diagnostics |
 | `src/lib/qualification/schema.ts` | Domain qualification |
