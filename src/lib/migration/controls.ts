@@ -23,7 +23,8 @@ export type MigrationControl =
   | "linkedinSearch"
   | "gridWorker"
   | "aiCalling"
-  | "meetingSync";
+  | "meetingSync"
+  | "campaignTransfers";
 
 const CONTROL_ENV: Record<MigrationControl, string> = {
   emailOutbound: "PAUSE_EMAIL_OUTBOUND",
@@ -40,6 +41,8 @@ const CONTROL_ENV: Record<MigrationControl, string> = {
   aiCalling: "PAUSE_AI_CALLING",
   /** Reading connected Google Calendars into the CRM (src/lib/meetings/calendarSync.ts, job `meeting-sync`); "Sync now" still works. */
   meetingSync: "PAUSE_MEETING_SYNC",
+  /** Moving finished leads to their campaign's next campaign (src/lib/campaigns/transfers.server.ts); they wait until it is lifted. */
+  campaignTransfers: "PAUSE_CAMPAIGN_TRANSFERS",
 };
 
 const TRUE_VALUES = new Set(["1", "true", "yes", "on"]);

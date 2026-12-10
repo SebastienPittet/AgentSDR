@@ -81,7 +81,7 @@ tables stay untouched.
 
 ## Engine
 
-`src/lib/campaigns/transfers/engine.ts` is a new platform job,
+`src/lib/campaigns/transfers.server.ts` is a new platform job,
 `campaign-transfers`, which runs every 10 minutes through the in-process
 scheduler (`src/lib/scheduler/schedules.ts`). It works like this:
 
@@ -102,9 +102,9 @@ tests. The engine only reads, claims and calls the enrollment functions.
 `PAUSE_CAMPAIGN_TRANSFERS=true` stops the job, like the other `PAUSE_*`
 switches.
 
-Merge fields travel with the lead where the target channel takes them. The
-source lead's `customFields` are copied into an email or LinkedIn enrollment.
-WhatsApp reads the Person.
+Merge fields come from the Person, as for a referral. A spreadsheet's extra
+columns were already stored on the Person (`people.raw`) when the lead was
+first imported.
 
 ## API and UI
 

@@ -22,6 +22,7 @@ export type PlatformJobName =
   | "crm-auto-follow-ups"
   | "crm-due-follow-up-drafts"
   | "meeting-sync"
+  | "campaign-transfers"
   | "history-prune";
 
 export type PlatformJob = {
@@ -83,6 +84,14 @@ export const PLATFORM_JOBS: readonly PlatformJob[] = [
     schedule: everyMinutes(5),
     enabled: true,
     description: "Read connected Google Calendars: meetings with leads reach the CRM",
+  },
+  {
+    // Each enabled rule looks at up to 100 finished leads per run
+    // (src/lib/campaigns/transfers.server.ts); PAUSE_CAMPAIGN_TRANSFERS stops it.
+    name: "campaign-transfers",
+    schedule: everyMinutes(10),
+    enabled: true,
+    description: "Move leads who finished a campaign without replying to the campaign it hands off to",
   },
   {
     name: "history-prune",
