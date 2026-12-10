@@ -42,6 +42,7 @@ const { ingestInboundReply } = await import("@/lib/crm/conversations");
 const { campaignTransfers, campaignTransferRuns } = await import("@/lib/campaigns/schema");
 const { runCampaignTransfers } = await import("@/lib/campaigns/transfers.server");
 const { runInOrganization, currentOrganizationId } = await import("@/lib/tenancy/scope");
+const { saveCampaignTransfer, getCampaignTransfer, deleteCampaignTransfer, listTransferTargets, CampaignTransferError } = await import("@/lib/campaigns/transferSettings.server");
 
 const token = crypto.randomUUID().slice(0, 8);
 const HOUR = 3_600_000;
@@ -239,11 +240,51 @@ async function otherOrganization(foreignWhatsappId: string) {
   });
 }
 
+async function settings(foreignWhatsappId: string) {
+  const orgId = await newOrganization("settings");
+  await runInOrganization(orgId, async () => {
+    const [email] = await db.insert(outreachCampaigns).values({ organizationId: orgId, name: "Settings email", status: "active", sequence: SEQUENCE }).returning();
+    const [linkedin] = await db.insert(linkedinCampaigns).values({ organizationId: orgId, name: "Settings LI", status: "ACTIVE" }).returning();
+    const source = { channel: "email" as const, campaignId: email!.id };
+
+    await check("settings: a campaign starts with no rule; the picker lists the organization's own campaigns only", async () => {
+      assert.deepEqual(await getCampaignTransfer(source), { transfer: null, counts: { pending: 0, transferred: 0, skipped: 0, failed: 0 } });
+      const targets = await listTransferTargets();
+      assert.deepEqual(targets.linkedin.map((row) => row.id), [linkedin!.id]);
+      assert.ok(!targets.whatsapp.some((row) => row.id === foreignWhatsappId));
+    });
+
+    await check("settings: saving creates the rule; saving again changes it but keeps when it started applying", async () => {
+      const first = await saveCampaignTransfer(source, { targetChannel: "linkedin", targetCampaignId: linkedin!.id, delayHours: 48, enabled: true }, "e2e");
+      assert.equal(first.transfer?.targetCampaignName, "Settings LI");
+      const second = await saveCampaignTransfer(source, { targetChannel: "linkedin", targetCampaignId: linkedin!.id, delayHours: 24, enabled: false }, "e2e");
+      assert.equal(second.transfer?.delayHours, 24);
+      assert.equal(second.transfer?.enabled, false);
+      assert.equal(second.transfer?.appliesFrom, first.transfer?.appliesFrom);
+    });
+
+    await check("settings: another organization's campaign is not found, as a source (404) or a target (400)", async () => {
+      await assert.rejects(
+        saveCampaignTransfer(source, { targetChannel: "whatsapp", targetCampaignId: foreignWhatsappId, delayHours: 0, enabled: true }, "e2e"),
+        (error) => error instanceof CampaignTransferError && error.status === 400,
+      );
+      await assert.rejects(getCampaignTransfer({ channel: "whatsapp", campaignId: foreignWhatsappId }), (error) => error instanceof CampaignTransferError && error.status === 404);
+    });
+
+    await check("settings: deleting removes the rule", async () => {
+      await deleteCampaignTransfer(source);
+      assert.equal((await getCampaignTransfer(source)).transfer, null);
+    });
+  });
+}
+
 console.log("Email → WhatsApp");
 const { whatsappId } = await emailToWhatsapp();
 console.log("WhatsApp → LinkedIn → Email");
 await whatsappToLinkedinToEmail();
 console.log("Another organization");
 await otherOrganization(whatsappId);
+console.log("Settings");
+await settings(whatsappId);
 console.log(`\n${passed} checks passed. Nothing was sent: transfers only enroll.`);
 process.exit(0);

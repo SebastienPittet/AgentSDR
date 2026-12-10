@@ -463,7 +463,7 @@ environment they take effect without a restart. All are read in
 
 | Variable | Effect when on |
 |---|---|
-| `PEOPLE_MIGRATION_MODE` | Master switch. Turns on every pause below, and answers `503` to campaign, import and manual-send changes (`POST`, `PUT`, `PATCH`, `DELETE` under `/api/grid/tables/`, `/api/linkedin/{campaigns,jobs,leads,messages/send,search}`, `/api/outreach/{campaigns,inbox/,mailboxes/}`). Inbound webhooks, unsubscribe links and reads keep working. |
+| `PEOPLE_MIGRATION_MODE` | Master switch. Turns on every pause below, and answers `503` to campaign, import and manual-send changes (`POST`, `PUT`, `PATCH`, `DELETE` under `/api/campaigns/transfers`, `/api/grid/tables/`, `/api/linkedin/{campaigns,jobs,leads,messages/send,search}`, `/api/outreach/{campaigns,inbox/,mailboxes/}`). Inbound webhooks, unsubscribe links and reads keep working. |
 | `PAUSE_CAMPAIGN_MUTATIONS` | Only the `503` on those routes. |
 | `PAUSE_EMAIL_OUTBOUND` | Stops outgoing email. |
 | `PAUSE_LINKEDIN_OUTBOUND` | Stops LinkedIn invitations and messages. |

@@ -10,6 +10,7 @@ import {
   missingAddressReason,
   nextTransferAttemptAt,
   parseCampaignTransferInput,
+  parseTransferSource,
   transferDueAt,
   type TransferCandidate,
   type TransferRule,
@@ -189,5 +190,18 @@ describe("nextTransferAttemptAt", () => {
     expect(nextTransferAttemptAt(1, now)?.getTime()).toBe(now.getTime() + TRANSFER_RETRY_MS);
     expect(nextTransferAttemptAt(2, now)?.getTime()).toBe(now.getTime() + 2 * TRANSFER_RETRY_MS);
     expect(nextTransferAttemptAt(MAX_TRANSFER_ATTEMPTS, now)).toBeNull();
+  });
+});
+
+describe("parseTransferSource", () => {
+  const params = (values: Record<string, string>) => new URLSearchParams(values);
+  test("reads the channel and campaign", () => {
+    expect(parseTransferSource(params({ channel: "linkedin", campaignId: " abc " }))).toEqual({ ok: true, value: { channel: "linkedin", campaignId: "abc" } });
+  });
+  test("refuses a missing or unknown channel, or no campaign", () => {
+    expect(parseTransferSource(params({ campaignId: "abc" })).ok).toBe(false);
+    expect(parseTransferSource(params({ channel: "calls", campaignId: "abc" })).ok).toBe(false);
+    expect(parseTransferSource(params({ channel: "email" })).ok).toBe(false);
+    expect(parseTransferSource(params({ channel: "email", campaignId: "x".repeat(65) })).ok).toBe(false);
   });
 });

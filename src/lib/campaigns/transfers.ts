@@ -180,3 +180,43 @@ export function nextTransferAttemptAt(attempts: number, now: Date): Date | null 
   if (attempts >= MAX_TRANSFER_ATTEMPTS) return null;
   return new Date(now.getTime() + TRANSFER_RETRY_MS * Math.max(1, attempts));
 }
+
+// ── API contract (src/app/api/campaigns/transfers) ───────────────────────────
+
+/** The campaign a rule hangs off: from the query string, `?channel=&campaignId=`. */
+export type TransferSource = { channel: CampaignTransferChannel; campaignId: string };
+
+export function parseTransferSource(params: { get(name: string): string | null }): ParseResult<TransferSource> {
+  const channel = params.get("channel");
+  if (!isCampaignTransferChannel(channel)) return { ok: false, error: "channel must be email, linkedin or whatsapp" };
+  const campaignId = params.get("campaignId")?.trim() ?? "";
+  if (!campaignId || campaignId.length > 64) return { ok: false, error: "campaignId is required" };
+  return { ok: true, value: { channel, campaignId } };
+}
+
+export type CampaignTransferView = {
+  id: string;
+  targetChannel: CampaignTransferChannel;
+  targetCampaignId: string;
+  /** Null when the target campaign was deleted or archived: the rule then moves nobody. */
+  targetCampaignName: string | null;
+  delayHours: number;
+  enabled: boolean;
+  appliesFrom: string;
+  updatedAt: string;
+};
+
+export type CampaignTransferCounts = Record<CampaignTransferRunStatus, number>;
+
+/** GET and PUT /api/campaigns/transfers. */
+export type CampaignTransferResponse = {
+  transfer: CampaignTransferView | null;
+  counts: CampaignTransferCounts;
+};
+
+export type TransferTargetCampaign = { id: string; name: string };
+
+/** GET /api/campaigns/transfers/targets: every campaign a rule may point at, per channel. */
+export type CampaignTransferTargetsResponse = Record<CampaignTransferChannel, TransferTargetCampaign[]>;
+
+export const EMPTY_TRANSFER_COUNTS: CampaignTransferCounts = { pending: 0, transferred: 0, skipped: 0, failed: 0 };
