@@ -220,3 +220,27 @@ export type TransferTargetCampaign = { id: string; name: string };
 export type CampaignTransferTargetsResponse = Record<CampaignTransferChannel, TransferTargetCampaign[]>;
 
 export const EMPTY_TRANSFER_COUNTS: CampaignTransferCounts = { pending: 0, transferred: 0, skipped: 0, failed: 0 };
+
+// ── UI helpers (src/components/campaigns/CampaignTransferCard.tsx) ───────────
+
+/** The waits the card offers, in hours. A rule saved through the API with another value still shows. */
+export const TRANSFER_DELAY_CHOICES = [0, 24, 48, 72, 120, 168, 336, 720] as const;
+
+export function transferDelayLabel(hours: number): string {
+  if (hours <= 0) return "Right away";
+  if (hours % 24 === 0) return hours === 24 ? "1 day" : `${hours / 24} days`;
+  return hours === 1 ? "1 hour" : `${hours} hours`;
+}
+
+/** The picker's value for a target campaign: one select across three channels. */
+export function transferTargetKey(channel: CampaignTransferChannel, campaignId: string): string {
+  return `${channel}:${campaignId}`;
+}
+
+export function parseTransferTargetKey(key: string): { channel: CampaignTransferChannel; campaignId: string } | null {
+  const at = key.indexOf(":");
+  if (at < 0) return null;
+  const channel = key.slice(0, at);
+  const campaignId = key.slice(at + 1);
+  return isCampaignTransferChannel(channel) && campaignId ? { channel, campaignId } : null;
+}

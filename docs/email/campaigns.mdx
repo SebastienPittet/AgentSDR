@@ -137,9 +137,28 @@ A lead leaves the sequence, and nothing more is sent to them, when:
 - **Their email bounces.** AgentSDR reads delivery failure reports in your mailbox, marks the lead **Bounced**, and adds the address to the suppression list. A temporary "delay" notice does not suppress anyone, because delivery may still succeed.
 - **They unsubscribe.** Every email has an **Unsubscribe** link and a one-click unsubscribe header, so Gmail and Outlook can show their own button. Either way the address is added to the suppression list and the lead becomes **Suppressed**.
 - **They are marked Do Not Contact** anywhere in your workspace. This is checked again right before each send.
-- **The sequence ends.** After the last step the lead becomes **Completed**.
+- **The sequence ends.** After the last step the lead becomes **Completed**. It can then [move to another campaign](#move-finished-leads-to-another-campaign).
 
 A suppressed address is never mailed again from any campaign in your organization.
+
+## Move finished leads to another campaign
+
+A lead who reaches the end of a campaign without replying can move to another campaign, on any channel. For example, they can move from email to LinkedIn, then to WhatsApp, then back to a different email campaign.
+
+On the campaign's **Sequence** tab, under the steps, **When a lead finishes** has two settings:
+
+- **Move them to**: any email, LinkedIn or WhatsApp campaign in your organization, or **Nowhere** (the default).
+- **After the last message**: how long to wait before moving the lead, so they have time to answer the last message. The default is 3 days, and you can choose up to 30 days.
+
+AgentSDR checks every 10 minutes. A lead is moved only once, and only when all of these are true:
+
+- **The sequence ran out on its own.** A lead who replied, bounced, unsubscribed, failed, or was stopped or removed by hand stays where they are.
+- **They have not replied on any channel since joining the campaign**, even after its last message. A late reply belongs in [Action required](/crm/action-required).
+- **They are not Do Not Contact.** For an email campaign, their address must also not be on the suppression list.
+- **They can be reached on the next campaign's channel**: an email address, a LinkedIn profile or a phone number.
+- **They finished after you saved the setting.** Turning it on does not move leads who finished before then.
+
+The lead joins the next campaign as an import would. From there, that campaign's own sequence, priority, sending hours and daily limits apply. If the lead is already in that campaign, they are not added twice. Under the setting you can see how many leads were moved, how many were not, and why.
 
 ## Track results
 

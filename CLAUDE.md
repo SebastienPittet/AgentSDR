@@ -271,6 +271,26 @@ campaigns (`scripts/create-referral-campaigns.ts`) are Urgent.
 `scripts/e2e/campaign-priority.ts` and `campaign-priority-api.ts` prove it on
 a disposable database.
 
+## Campaign transfers: a finished lead moves to the next campaign
+
+`docs/campaigns/transfers-plan.md`. An email, LinkedIn or WhatsApp campaign
+may name a next campaign on any channel (`campaign_transfers`, one per source
+campaign; ids are text and polymorphic, so there is no foreign key, and a rule
+whose campaign is gone is ignored). The platform job `campaign-transfers`
+(every 10 min, `PAUSE_CAMPAIGN_TRANSFERS`; `src/lib/campaigns/transfers.server.ts`)
+moves a lead whose sequence ran out on its own (email: `sequence_completed`
+AND `current_step` past the end, because a stop sets the same status) once
+`delay_hours` have passed since its last message, and only if it finished
+after the rule's `applies_from`. A lead who replied on any channel since
+enrolling (`crm_records.last_inbound_at`), is Do Not Contact, or has no
+address on the target channel is skipped. `campaign_transfer_runs` is the
+ledger and the claim (unique per source enrollment): never moved twice, and a
+failed or crashed claim is retried, which is safe because every enrollment
+path is idempotent on (person, campaign). It enrolls through
+`importRowsForCampaign` / `addPeopleToWhatsappCampaign` / `importLeads`,
+never its own insert. Decisions are pure in `transfers.ts`;
+`scripts/e2e/campaign-transfers.ts` proves it on a disposable database.
+
 ## Sending rules, not constants
 
 Operational numbers — emails a day, send gaps, sending hours, LinkedIn

@@ -11,6 +11,10 @@ import {
   nextTransferAttemptAt,
   parseCampaignTransferInput,
   parseTransferSource,
+  parseTransferTargetKey,
+  TRANSFER_DELAY_CHOICES,
+  transferDelayLabel,
+  transferTargetKey,
   transferDueAt,
   type TransferCandidate,
   type TransferRule,
@@ -203,5 +207,22 @@ describe("parseTransferSource", () => {
     expect(parseTransferSource(params({ channel: "calls", campaignId: "abc" })).ok).toBe(false);
     expect(parseTransferSource(params({ channel: "email" })).ok).toBe(false);
     expect(parseTransferSource(params({ channel: "email", campaignId: "x".repeat(65) })).ok).toBe(false);
+  });
+});
+
+describe("card helpers", () => {
+  test("labels the wait in days, else hours", () => {
+    expect(TRANSFER_DELAY_CHOICES.map(transferDelayLabel)).toEqual(["Right away", "1 day", "2 days", "3 days", "5 days", "7 days", "14 days", "30 days"]);
+    expect(transferDelayLabel(36)).toBe("36 hours");
+    expect(transferDelayLabel(1)).toBe("1 hour");
+  });
+
+  test("a target key round-trips, LinkedIn cuids and uuids alike", () => {
+    for (const [channel, id] of [["email", "11111111-1111-4111-8111-111111111111"], ["linkedin", "ckx9z0abc"]] as const) {
+      expect(parseTransferTargetKey(transferTargetKey(channel, id))).toEqual({ channel, campaignId: id });
+    }
+    expect(parseTransferTargetKey("none")).toBeNull();
+    expect(parseTransferTargetKey("sms:1")).toBeNull();
+    expect(parseTransferTargetKey("email:")).toBeNull();
   });
 });

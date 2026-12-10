@@ -22,6 +22,7 @@ import { PageTabs } from "@/components/page/PageTabs";
 import { CampaignPriorityBadge, CampaignPrioritySelect } from "@/components/page/CampaignPriority";
 import { campaignPriorityOf, type CampaignPriority } from "@/lib/campaigns/priority";
 import { StatRow } from "@/components/page/StatRow";
+import { CampaignTransferCard } from "@/components/campaigns/CampaignTransferCard";
 import AnalyticsTab from "./AnalyticsTab";
 import LeadsTab from "./LeadsTab";
 import SequenceTab from "./SequenceTab";
@@ -270,6 +271,7 @@ export default function CampaignDetailClient({
               initialSequence={campaign.sequence}
               onSaved={() => router.refresh()}
             />
+            <CampaignTransferCard channel="email" campaignId={campaign.id} className="mt-6" />
           </div>
         )}
       </div>

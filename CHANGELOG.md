@@ -9,6 +9,15 @@ Each release lists the database migrations it needs; see
 
 ## [Unreleased]
 
+### Added
+
+- **Move finished leads to another campaign** (#24). On an email, LinkedIn or
+  WhatsApp campaign's Sequence tab, **When a lead finishes** moves leads who
+  reach the end without replying into another campaign on any channel, after
+  a wait you choose (default 3 days). Migration:
+  `scripts/create-campaign-transfers.ts`. `PAUSE_CAMPAIGN_TRANSFERS=true`
+  stops it.
+
 ## [0.4.0] - 2026-11-22
 
 **Upgrading from 0.3.1** needs the database migrations listed under
