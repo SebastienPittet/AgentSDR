@@ -7,6 +7,7 @@ import {
   RiShieldCheckLine,
   RiChat3Line,
   RiFilter3Line,
+  RiGitBranchLine,
   RiGlobalLine,
   RiHistoryLine,
   RiInboxLine,
@@ -116,6 +117,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Outreach",
     entries: [
+      link("/campaign-map", "Campaign map", RiGitBranchLine),
       {
         kind: "group",
         id: "email",

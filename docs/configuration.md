@@ -463,7 +463,7 @@ environment they take effect without a restart. All are read in
 
 | Variable | Effect when on |
 |---|---|
-| `PEOPLE_MIGRATION_MODE` | Master switch. Turns on every pause below, and answers `503` to campaign, import and manual-send changes (`POST`, `PUT`, `PATCH`, `DELETE` under `/api/grid/tables/`, `/api/linkedin/{campaigns,jobs,leads,messages/send,search}`, `/api/outreach/{campaigns,inbox/,mailboxes/}`). Inbound webhooks, unsubscribe links and reads keep working. |
+| `PEOPLE_MIGRATION_MODE` | Master switch. Turns on every pause below, and answers `503` to campaign, import and manual-send changes (`POST`, `PUT`, `PATCH`, `DELETE` under `/api/campaigns/transfers`, `/api/grid/tables/`, `/api/linkedin/{campaigns,jobs,leads,messages/send,search}`, `/api/outreach/{campaigns,inbox/,mailboxes/}`). Inbound webhooks, unsubscribe links and reads keep working. |
 | `PAUSE_CAMPAIGN_MUTATIONS` | Only the `503` on those routes. |
 | `PAUSE_EMAIL_OUTBOUND` | Stops outgoing email. |
 | `PAUSE_LINKEDIN_OUTBOUND` | Stops LinkedIn invitations and messages. |
@@ -474,6 +474,7 @@ environment they take effect without a restart. All are read in
 | `PAUSE_CRM_AUTOSEND` | Stops CRM follow-ups and replies that send themselves; their drafts wait until it is lifted. |
 | `PAUSE_CRM_FOLLOWUP_DRAFTS` | Stops drafting the follow-ups reps scheduled ("Follow up later") when they come due; no model calls while paused. |
 | `PAUSE_AI_CALLING` | Stops AI calling campaigns placing new calls and messages; calls already open still settle. |
+| `PAUSE_CAMPAIGN_TRANSFERS` | Stops moving leads who finished a campaign to the campaign it hands off to; they move once it is lifted. |
 
 They are also an emergency brake: set `PAUSE_EMAIL_OUTBOUND=true` and restart,
 and sending stops without touching any data. Remove it and restart to resume.

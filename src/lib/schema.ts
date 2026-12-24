@@ -21,6 +21,9 @@ export * from "./calls/schema";
 // WhatsApp messaging through Unipile: linked numbers, chats, messages.
 export * from "./whatsapp/schema";
 
+// Campaign transfers: where a campaign's finished leads go next (src/lib/campaigns/transfers.ts).
+export * from "./campaigns/schema";
+
 // Sending rules per organization and channel (src/lib/channels/rules.ts).
 export * from "./channels/schema";
 

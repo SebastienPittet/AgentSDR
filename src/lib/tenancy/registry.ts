@@ -37,6 +37,9 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
   snake("outreach_mailboxes"),
   snake("outreach_suppression_list"),
   snake("outreach_campaigns"),
+  // Campaign transfers (docs/campaigns/transfers-plan.md)
+  snake("campaign_transfers"),
+  snake("campaign_transfer_runs"),
   // CRM
   snake("crm_pipelines"),
   snake("crm_records"),

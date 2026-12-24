@@ -64,6 +64,7 @@ import type { Referral } from "@/lib/crm/referralTypes";
 import { ContactAvatar } from "./ContactAvatar";
 import { takeRecordWorkspace } from "./recordPrefetch";
 import { announceRecordChanged } from "./recordEvents";
+import { CampaignJourneyCard } from "@/components/campaigns/CampaignJourneyCard";
 import { setUnsavedReply } from "./recordQueue";
 import { ChannelAvatar } from "./CrmActionsClient";
 import { isCallFollowUpRecord } from "@/lib/crm/lastCall";
@@ -389,6 +390,7 @@ export default function CrmRecordClient({ recordId, variant = "page" }: { record
             recordId={recordId}
           />
           <CallsCard personId={String(person.id ?? data.personId)} refreshKey={callsRefreshKey} />
+          <CampaignJourneyCard personId={String(person.id ?? data.personId)} />
         </div>
       </div>
       <div className="order-3 min-w-0 xl:order-first xl:min-h-0">

@@ -13,6 +13,7 @@ import { runDueFollowUpDrafts } from "@/lib/crm/dueFollowUpDrafts";
 import { closeFinishedQuietRecords } from "@/lib/crm/finishedClose";
 import { runReferralReasks } from "@/lib/crm/referralReask";
 import { runMeetingSync } from "@/lib/meetings/calendarSync";
+import { runCampaignTransfers } from "@/lib/campaigns/transfers.server";
 import { pruneClaims } from "./claims";
 import type { PlatformJobName } from "./schedules";
 
@@ -74,6 +75,10 @@ export async function startPlatformJob(name: PlatformJobName): Promise<StartedJo
     }
     case "meeting-sync": {
       const summary = await runMeetingSync();
+      return { body: { ok: true, summary }, done: finished };
+    }
+    case "campaign-transfers": {
+      const summary = await runCampaignTransfers();
       return { body: { ok: true, summary }, done: finished };
     }
     case "history-prune": {
