@@ -134,8 +134,8 @@ Pausing does not change leads' positions. They continue from the step they were 
 A lead leaves the sequence, and nothing more is sent to them, when:
 
 - **They reply.** When a reply from a lead arrives, the lead becomes **Replied**, their queued emails are removed, and the reply goes to [Action required](/crm/action-required). This applies to a reply on any channel, so an answer on LinkedIn also stops their email follow-ups. Reply detection needs the Gmail Pub/Sub topic described in [Connect email](/email/connect).
-- **Their email bounces.** AgentSDR reads delivery failure reports in your mailbox, marks the lead **Bounced**, and adds the address to the suppression list. A temporary "delay" notice does not suppress anyone, because delivery may still succeed.
-- **They unsubscribe.** Every email has an **Unsubscribe** link and a one-click unsubscribe header, so Gmail and Outlook can show their own button. Either way the address is added to the suppression list and the lead becomes **Suppressed**.
+- **Their email bounces.** AgentSDR reads delivery failure reports in your mailbox, marks the lead **Bounced**, and adds the address to the suppression list. A temporary "delay" notice does not suppress anyone, because delivery may still succeed. A final report that only says their mailbox is full or over quota (a soft bounce) stops the campaign for that lead but does not add the address to the suppression list, so a later campaign may reach them.
+- **They unsubscribe.** Every email has an **Unsubscribe** link and a one-click unsubscribe header, so Gmail and Outlook can show their own button. The header also offers an email address (the sending mailbox), for mail apps that unsubscribe by sending an email titled "unsubscribe". Any of these adds the address to the suppression list and the lead becomes **Suppressed**; an "unsubscribe" email is never answered.
 - **They are marked Do Not Contact** anywhere in your workspace. This is checked again right before each send.
 - **The sequence ends.** After the last step the lead becomes **Completed**. It can then [move to another campaign](#move-finished-leads-to-another-campaign).
 

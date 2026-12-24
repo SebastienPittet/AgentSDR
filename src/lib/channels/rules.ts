@@ -119,6 +119,19 @@ export const CHANNEL_RULES = {
       default: { timezone: "Asia/Kolkata", days: [1, 2, 3, 4, 5], start: "09:00", end: "18:00" },
     },
     {
+      // Read when a bounce arrives (src/lib/outreach/mailboxHealth.server.ts).
+      key: "bouncePausePercent",
+      kind: "number",
+      label: "Pause a mailbox when this share of its emails bounce",
+      help: "Counted over the mailbox's last 7 days, once it has sent at least 20 emails in them. A paused mailbox stops sending until someone resumes it, and the owners and admins are emailed.",
+      unit: "% bounced",
+      default: 5,
+      min: 1,
+      max: 25,
+      safe: { above: 8 },
+      warning: "Mailbox providers start sending your email to spam when more than a few percent bounces. Above 8% the domain's reputation is usually already hurt.",
+    },
+    {
       // Read by the CRM's automatic follow-up sender (src/lib/crm/autoFollowUps.ts).
       key: "crmFollowUpGapMinutes",
       kind: "number",

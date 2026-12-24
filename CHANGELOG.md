@@ -27,6 +27,41 @@ Each release lists the database migrations it needs; see
   `scripts/add-campaign-transfer-outcome.ts`, after
   `scripts/create-campaign-transfers.ts`.
 
+### Migrations
+
+- `scripts/add-mailbox-refusal-count.ts`: `outreach_mailboxes.consecutive_refusals`.
+
+### Changed
+
+- **Pause a mailbox by hand.** **Pause sending** in a mailbox's **...** menu
+  stops its campaign emails and automatic follow-ups until **Resume**.
+- **Soft bounces keep the address.** A final delivery report that only says
+  the mailbox is full or over quota stops the campaign for that lead but no
+  longer puts the address on the suppression list.
+- **Unsubscribe by email.** The List-Unsubscribe header also offers a
+  `mailto:` to the sending mailbox; an email titled "unsubscribe" from a lead
+  suppresses them and is never answered.
+- **A mailbox whose emails bounce too much is paused.** When a bounce comes
+  back and at least 5% of the people the mailbox emailed in the last 7 days
+  bounced (and it emailed at least 20), the mailbox becomes **Paused**,
+  stops sending, and owners and admins get one email. **Resume** on its row
+  starts the count again. The percentage is a new email Sending rule, **Pause
+  a mailbox when this share of its emails bounce** (1% to 25%). No migration:
+  the status `disabled`, which nothing set before, is shown as Paused.
+- **A mailbox Google keeps refusing is marked Failed.** After three refusals
+  in a row (delegation removed, user suspended, Gmail turned off), the
+  mailbox becomes Failed and stops trying, and the organization's owners and
+  admins get one email. A send that goes through, or a passing Test
+  connection, starts the count again. Before, it stayed Connected and was
+  retried every 30 minutes for ever.
+
+- **A mailbox over Gmail's sending limit rests.** When Gmail refuses an
+  email because the mailbox is over a sending limit, the mailbox waits until
+  the time Gmail names, else until its next day (at least 12 hours), or 15
+  minutes for a short burst limit, instead of retrying every few minutes.
+  The refusal no longer counts as one of the lead's three attempts.
+  Automatic CRM follow-ups rest the mailbox the same way. No migration.
+
 ## [0.4.0] - 2026-11-22
 
 **Upgrading from 0.3.1** needs the database migrations listed under

@@ -80,6 +80,8 @@ import {
   type CrmChannel,
   type CrmClassificationStatus,
 } from "./schema";
+import { classifySendError, quotaRestUntil } from "@/lib/outreach/sendErrors";
+import { recordMailboxRefusal } from "@/lib/outreach/mailboxHealth.server";
 import { sendDraft, sendThroughCrmProvider, sendWhatsappThroughCrm, type CrmSendAdapter } from "./send";
 import { crmSendErrorMessage } from "./sendErrors";
 
@@ -476,7 +478,7 @@ async function takeAccountSlot(channel: CrmChannel, accountRef: string, now: Dat
       ok: true,
       afterSend: async () => {
         await db.update(mailboxes)
-          .set({ todayEmailsSent: sql`${mailboxes.todayEmailsSent} + 1` })
+          .set({ todayEmailsSent: sql`${mailboxes.todayEmailsSent} + 1`, consecutiveRefusals: 0 })
           .where(and(inOrg(mailboxes), eq(mailboxes.id, mailbox.id)));
       },
     };
@@ -495,6 +497,27 @@ async function takeAccountSlot(channel: CrmChannel, accountRef: string, now: Dat
   if (!number || number.status !== "connected") return { ok: false };
   const { sendingHours } = await channelRules("whatsapp");
   return withinCampaignSendingHours(sendingHours, now) ? { ok: true } : { ok: false };
+}
+
+/**
+ * What a failed email follow-up says about its mailbox, handled the way the
+ * campaign scheduler does: over a sending limit, it rests until the limit
+ * lifts; refused by Google, it counts toward being marked Failed.
+ */
+async function noteMailboxSendFailure(emailAddress: string, error: unknown, now: Date) {
+  const failure = classifySendError(error);
+  if (failure.kind !== "quota" && failure.kind !== "mailbox") return;
+  const [mailbox] = await db.select({ id: mailboxes.id, workingHours: mailboxes.workingHours }).from(mailboxes)
+    .where(and(inOrg(mailboxes), eq(mailboxes.emailAddress, emailAddress))).limit(1);
+  if (!mailbox) return;
+  if (failure.kind === "mailbox") {
+    await recordMailboxRefusal(mailbox.id, failure, now);
+    return;
+  }
+  const restUntil = quotaRestUntil(failure, now, mailbox.workingHours.timezone);
+  await db.update(mailboxes)
+    .set({ lastError: `Gmail sending limit reached; resting until ${restUntil.toISOString()}: ${failure.message}`, nextEmailTime: restUntil })
+    .where(and(inOrg(mailboxes), eq(mailboxes.id, mailbox.id)));
 }
 
 /**
@@ -562,6 +585,7 @@ async function runOrganization(summary: AutoFollowUpRunSummary, now: Date, send:
     } catch (error) {
       summary.failed += 1;
       console.error(`[crm/autoFollowUps] Draft ${candidate.draftId} was not sent:`, crmSendErrorMessage(error));
+      if (candidate.channel === "email") await noteMailboxSendFailure(candidate.accountRef, error, now);
       // A definite failure has already put the record in Problems, and an
       // uncertain one asks a person to reconcile. A refusal before sending
       // (Do Not Contact, the draft just went stale) changed nothing, so the

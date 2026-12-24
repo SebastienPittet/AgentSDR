@@ -6,6 +6,7 @@ import { type StepLogger } from "@/lib/debugLog";
 import { htmlToPlainText, looksLikeHtml } from "@/lib/email/htmlToText";
 import { mailboxes, outreachLeads } from "./schema";
 import { suppressEmailOutreach } from "./suppression";
+import { checkMailboxBounceRate } from "./mailboxHealth.server";
 import type { InboundMessage } from "./gmail";
 import { upsertPerson, withLeadTransaction } from "@/lib/leads/records";
 import { people } from "@/lib/leads/schema";
@@ -51,6 +52,28 @@ const BOUNCE_SUBJECTS = [
  * it rather than acted on early: the address may still go through.
  */
 const DELAY_SUBJECT = /\(delay\)/i;
+
+/**
+ * A final failure that says nothing about the address itself: the mailbox is
+ * full or over its storage quota (enhanced status 4.2.2 / 5.2.2, "552"), or the
+ * receiving server only failed for a while. The address is real, so it is not
+ * put on the suppression list; this campaign stops for the lead, and a later
+ * campaign may try again. Everything else (no such user, domain not found,
+ * blocked) is a hard bounce and suppresses the address for good.
+ */
+const SOFT_BOUNCE = /\b[45]\.2\.2\b|\b552\b|mailbox (is )?full|over (its |their )?quota|quota exceeded|insufficient (system )?storage|out of storage|temporar(y|ily) (problem|failure|unavailable)/i;
+
+export function isSoftBounce(bodyText: string | null): boolean {
+  if (!bodyText) return false;
+  // A report that also names a permanent address problem is hard, whatever else it says.
+  if (/\b5\.1\.[0-9]+\b|does not exist|doesn't exist|no such user|user unknown|address not found|wasn't found|couldn't be found/i.test(bodyText)) return false;
+  return SOFT_BOUNCE.test(bodyText);
+}
+
+/** An email whose subject is just "unsubscribe", as mail apps send for a List-Unsubscribe mailto: link. */
+export function isUnsubscribeRequest(msg: Pick<InboundMessage, "subject">): boolean {
+  return /^\s*unsubscribe\s*$/i.test(msg.subject ?? "");
+}
 
 function localPart(email: string): string {
   return email.slice(0, email.lastIndexOf("@")).toLowerCase();
@@ -159,6 +182,14 @@ export async function handleBounce(
   if (DELAY_SUBJECT.test(msg.subject ?? "")) {
     log.info(`Delivery to ${failedEmail} is still retrying (mailbox ${mailboxAddress}) — not suppressing yet`);
     return { leadId: null, skipped: true as const };
+  }
+
+  if (isSoftBounce(msg.bodyText)) {
+    // Mailbox full and the like: stop this lead's emails, keep the address usable.
+    log.info(`Soft bounce for ${failedEmail} (mailbox ${mailboxAddress}): mailbox full or temporarily failing`);
+    await suppress(failedEmail, "bounced", `Soft bounce from ${mailboxAddress}`, "bounced", { listAddress: false });
+    log.info(`${failedEmail} marked bounced; not added to the suppression list`);
+    return { leadId: null, skipped: false as const };
   }
 
   log.info(`Bounce detected for ${failedEmail} (mailbox ${mailboxAddress})`);
@@ -385,6 +416,8 @@ export async function ingestGmailReply(
     isKnownOutreachRecipient?: (email: string) => Promise<boolean>;
     storeInMasterInbox?: typeof storeGmailMessageInMasterInbox;
     suppress?: typeof suppressEmailOutreach;
+    /** After a bounce is recorded: pause the mailbox if too many of its emails bounce (mailboxHealth.server.ts). */
+    checkBounceRate?: (mailboxAddress: string) => Promise<unknown>;
     findThreadConversation?: (mailboxAddress: string, threadId: string) => Promise<ThreadConversation | null>;
     ingestCrm?: typeof ingestCrmInboundReply;
     stopSenderOutreach?: StopSenderOutreach;
@@ -397,6 +430,10 @@ export async function ingestGmailReply(
   }
   if (looksLikeBounceNotification(msg)) {
     const handled = await handleBounce(mailboxAddress, msg, log, options.suppress ?? suppressEmailOutreach);
+    if (handled && !handled.skipped) {
+      // An injected suppress means no database (tests): skip the check unless one is given too.
+      await (options.checkBounceRate ?? (options.suppress ? async () => undefined : checkMailboxBounceRate))(mailboxAddress);
+    }
     if (handled) return handled;
   }
   // Skip messages we sent ourselves (shouldn't normally show up under
@@ -426,6 +463,15 @@ export async function ingestGmailReply(
     return Boolean(recipient);
   });
   const knownOutreachRecipient = await isKnownOutreachRecipient(msg.fromEmail);
+
+  // The List-Unsubscribe header's mailto: option (gmail.ts listUnsubscribeHeader):
+  // mail apps that do not use the one-click link send "unsubscribe" here.
+  // Honoured like the link, and never drafted a reply to.
+  if (knownOutreachRecipient && isUnsubscribeRequest(msg)) {
+    await (options.suppress ?? suppressEmailOutreach)(msg.fromEmail, "unsubscribed", `Unsubscribed by email to ${mailboxAddress}`);
+    log.info(`${msg.fromEmail} unsubscribed by email`);
+    return { leadId: null, skipped: false as const };
+  }
 
   // The thread decides whose conversation this is, not the sender: a manager
   // looped in, a reply-all, or another emailed lead at the same company all

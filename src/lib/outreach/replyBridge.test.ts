@@ -490,3 +490,76 @@ test("a referred contact our campaign wrote to on the lead's thread replies on t
   assert.deepEqual(owns, [["rep@sender-one.example.com", "priya-thread", "rahul@rb.in"]]);
   assert.deepEqual(attachedTo, [], "not filed under Priya");
 });
+
+function deliveryReport(bodyText: string, subject = "Delivery Status Notification (Failure)") {
+  return {
+    gmailMessageId: `report-${crypto.randomUUID()}`,
+    threadId: null,
+    fromEmail: "mailer-daemon@googlemail.com",
+    fromName: "Mail Delivery Subsystem",
+    toEmail: "rep@sender.example.com",
+    to: [],
+    cc: [],
+    replyTo: [],
+    ccEmails: [],
+    subject,
+    bodyText,
+    messageId: `<${crypto.randomUUID()}@googlemail.com>`,
+    inReplyTo: null,
+    internalDate: new Date("2026-12-16T09:00:00.000Z"),
+  };
+}
+
+test("a full mailbox stops the lead's emails but leaves the address off the suppression list", async () => {
+  const calls: Array<{ email: string; options: unknown }> = [];
+  const result = await ingestGmailReply("rep@sender.example.com", deliveryReport([
+    "Your message wasn't delivered to dana@prospect.example.com because the recipient's inbox is out of storage space.",
+    "552 5.2.2 The email account that you tried to reach is over quota.",
+  ].join("\n")), createStepLogger(), {
+    isKnownOutreachRecipient: async () => true,
+    findThreadConversation: async () => null,
+    suppress: async (email, _reason, _note, _status, options) => { calls.push({ email, options }); },
+  });
+  assert.deepEqual(result, { leadId: null, skipped: false });
+  assert.deepEqual(calls, [{ email: "dana@prospect.example.com", options: { listAddress: false } }]);
+});
+
+test("an address that does not exist is a hard bounce even when the report also mentions storage", async () => {
+  const calls: Array<{ email: string; options: unknown }> = [];
+  await ingestGmailReply("rep@sender.example.com", deliveryReport([
+    "Your message wasn't delivered to ghost@prospect.example.com because the address couldn't be found.",
+    "550 5.1.1 The email account that you tried to reach does not exist. (mailbox full of nothing)",
+  ].join("\n")), createStepLogger(), {
+    isKnownOutreachRecipient: async () => true,
+    findThreadConversation: async () => null,
+    suppress: async (email, _reason, _note, _status, options) => { calls.push({ email, options }); },
+  });
+  assert.deepEqual(calls, [{ email: "ghost@prospect.example.com", options: undefined }]);
+});
+
+test("an \"unsubscribe\" email from a lead unsubscribes them and is never answered", async () => {
+  const calls: Array<{ email: string; reason: string }> = [];
+  let reachedCrm = false;
+  const result = await ingestGmailReply("rep@sender.example.com", {
+    ...deliveryReport("", "unsubscribe"),
+    fromEmail: "lead@prospect.example.com",
+    fromName: "Lead",
+  }, createStepLogger(), {
+    isKnownOutreachRecipient: async () => true,
+    findThreadConversation: async () => null,
+    storeInMasterInbox: async () => { reachedCrm = true; return { leadId: "x", created: true }; },
+    ingestCrm: async () => { reachedCrm = true; throw new Error("must not reach the CRM"); },
+    suppress: async (email, reason) => { calls.push({ email, reason }); },
+  });
+  assert.deepEqual(result, { leadId: null, skipped: false });
+  assert.deepEqual(calls, [{ email: "lead@prospect.example.com", reason: "unsubscribed" }]);
+  assert.equal(reachedCrm, false);
+});
+
+test("the unsubscribe header offers the one-click link first, then an email to the sending mailbox", async () => {
+  const { listUnsubscribeHeader } = await import("./render");
+  assert.equal(
+    listUnsubscribeHeader("https://app.example.com/api/outreach/unsubscribe?t=abc", "rep@sender.example.com"),
+    "<https://app.example.com/api/outreach/unsubscribe?t=abc>, <mailto:rep@sender.example.com?subject=unsubscribe>",
+  );
+});

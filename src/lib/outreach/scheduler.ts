@@ -29,7 +29,8 @@ import { mailboxHasAutoFollowUpWaiting } from "@/lib/crm/autoFollowUps";
 import { inOrg, currentOrganizationId, runInOrganization } from "@/lib/tenancy/scope";
 import { leadsInOrg } from "./orgScope";
 import { advanceLeadAfterSend, failLead } from "./leadProgress";
-import { classifySendError, MAILBOX_FAILURE_BACKOFF_MS, MAX_SEND_ATTEMPTS } from "./sendErrors";
+import { classifySendError, MAX_SEND_ATTEMPTS, quotaRestUntil } from "./sendErrors";
+import { recordMailboxRefusal } from "./mailboxHealth.server";
 
 /** When this mailbox may send again: a random gap from the organization's sending rules. */
 async function randomNextSendDelay(): Promise<Date> {
@@ -370,7 +371,7 @@ async function sendNextStep(
   // In SQL: a CRM follow-up sent from this mailbox meanwhile counts too.
   await db
     .update(mailboxes)
-    .set({ todayEmailsSent: sql`${mailboxes.todayEmailsSent} + 1`, nextEmailTime: await randomNextSendDelay() })
+    .set({ todayEmailsSent: sql`${mailboxes.todayEmailsSent} + 1`, nextEmailTime: await randomNextSendDelay(), consecutiveRefusals: 0 })
     .where(and(inOrg(mailboxes), eq(mailboxes.id, mailbox.id)));
 
   result.sent += 1;
@@ -406,11 +407,29 @@ async function recordSendFailure(
   if (failure.kind === "mailbox") {
     // The mailbox cannot send at all: not the lead's attempt. The lead waits
     // for the next queue build; the mailbox rests and says why.
+    // After a few refusals in a row it is marked Failed and someone is told
+    // (mailboxHealth.server.ts).
     await db.update(outreachEmails)
       .set({ status: "failed", error: failure.message, attempts: sql`greatest(${outreachEmails.attempts} - 1, 0)` })
       .where(eq(outreachEmails.id, emailRow.id));
+    await recordMailboxRefusal(mailbox.id, failure, now);
+    return;
+  }
+
+  if (failure.kind === "quota") {
+    // Gmail says the mailbox is over a sending limit: not the lead's attempt.
+    // The lead keeps its place in the queue, and the mailbox rests until the
+    // limit lifts instead of knocking on it every few minutes.
+    const restUntil = quotaRestUntil(failure, now, mailbox.workingHours.timezone);
+    await db.update(outreachEmails)
+      .set({ status: "failed", error: failure.message, attempts: sql`greatest(${outreachEmails.attempts} - 1, 0)` })
+      .where(eq(outreachEmails.id, emailRow.id));
+    await requeueLead(mailbox.id, lead.id);
     await db.update(mailboxes)
-      .set({ lastError: `send failed: ${failure.message}`, nextEmailTime: new Date(now.getTime() + MAILBOX_FAILURE_BACKOFF_MS) })
+      .set({
+        lastError: `Gmail sending limit reached (${failure.limit === "rate" ? "too many sends at once" : "daily limit"}); resting until ${restUntil.toISOString()}: ${failure.message}`,
+        nextEmailTime: restUntil,
+      })
       .where(and(inOrg(mailboxes), eq(mailboxes.id, mailbox.id)));
     return;
   }
@@ -425,14 +444,19 @@ async function recordSendFailure(
   } else {
     // Back of this mailbox's queue for today; the next daily build would pick
     // it up anyway.
-    await db.execute(sql`
-      insert into outreach_mailbox_queue (mailbox_id, lead_id, position)
-      select ${mailbox.id}, ${lead.id}, coalesce(max(position), -1) + 1
-      from outreach_mailbox_queue where mailbox_id = ${mailbox.id}
-      on conflict (lead_id) do nothing
-    `);
+    await requeueLead(mailbox.id, lead.id);
   }
   await db.update(mailboxes)
     .set({ nextEmailTime: await randomNextSendDelay() })
     .where(and(inOrg(mailboxes), eq(mailboxes.id, mailbox.id)));
+}
+
+/** Puts a lead back at the end of a mailbox's queue (a no-op if it is queued already). */
+async function requeueLead(mailboxId: string, leadId: string) {
+  await db.execute(sql`
+    insert into outreach_mailbox_queue (mailbox_id, lead_id, position)
+    select ${mailboxId}, ${leadId}, coalesce(max(position), -1) + 1
+    from outreach_mailbox_queue where mailbox_id = ${mailboxId}
+    on conflict (lead_id) do nothing
+  `);
 }

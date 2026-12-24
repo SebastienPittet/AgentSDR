@@ -45,9 +45,11 @@ Overrides exist for three limits, listed in the tables below. Where a table says
 | Emails per day, per mailbox | 30 | 1 | 200 | Warns above 50 |
 | Gap between emails from one mailbox | 18 to 24 minutes | 1 | 240 | Warns below 10 minutes |
 | Sending hours for new mailboxes | Monday to Friday, 09:00 to 18:00, Asia/Kolkata | n/a | n/a | n/a |
+| Pause a mailbox when this share of its emails bounce | 5% | 1% | 25% | Warns above 8% |
 
 - **Emails per day** is the starting limit for a newly connected mailbox. Warm mailboxes can send more; new ones should start low. Above about 50 a day from one Google Workspace mailbox, deliverability usually drops and Google may throttle it.
 - **Gap between emails** is how long a mailbox waits after each send. Sending more often than every 10 minutes from one mailbox looks automated to spam filters. Unlike the other two, this rule is read at send time.
+- **Pause on bounces** is checked each time a bounce comes back to a mailbox. If at least this share of the people it emailed in the last 7 days bounced, and it emailed at least 20 of them, the mailbox is paused and owners and admins are emailed. Read when the bounce arrives, so a change applies at once.
 - **Sending hours** are copied to a mailbox when it is connected. You can change a mailbox's own hours on the **Mailboxes** tab, in the **Sending hours** column.
 - **Override:** each mailbox has its own daily limit, shown on the **Mailboxes** tab.
 

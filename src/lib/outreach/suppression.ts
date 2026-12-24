@@ -23,18 +23,26 @@ export async function addToSuppressionList(email: string, reason: SuppressionRea
     .onConflictDoNothing({ target: [suppressionList.organizationId, suppressionList.email] });
 }
 
-/** Atomically suppress an identity, halt all campaign enrollments, and clear queued work. */
+/**
+ * Atomically suppress an identity, halt all campaign enrollments, and clear
+ * queued work. `listAddress: false` (a soft bounce: mailbox full) halts the
+ * enrollments without putting the address on the suppression list, so a
+ * later campaign may still reach it.
+ */
 export async function suppressEmailOutreach(
   email: string,
   reason: SuppressionReason,
   note?: string | null,
   sequenceStatus: Extract<OutreachLeadStatus, "bounced" | "suppressed"> = "suppressed",
+  options: { listAddress?: boolean } = {},
 ) {
   const normalized = email.trim().toLowerCase();
   await db.transaction(async (tx) => {
-    await tx.insert(suppressionList)
-      .values({ organizationId: currentOrganizationId(), email: normalized, reason, note: note ?? null })
-      .onConflictDoNothing({ target: [suppressionList.organizationId, suppressionList.email] });
+    if (options.listAddress !== false) {
+      await tx.insert(suppressionList)
+        .values({ organizationId: currentOrganizationId(), email: normalized, reason, note: note ?? null })
+        .onConflictDoNothing({ target: [suppressionList.organizationId, suppressionList.email] });
+    }
     const leadIds = tx.select({ id: outreachLeads.id })
       .from(outreachLeads)
       .innerJoin(people, eq(outreachLeads.personId, people.id))

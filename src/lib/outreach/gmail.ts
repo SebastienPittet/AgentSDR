@@ -15,6 +15,8 @@ import { parseAddressHeader } from "./addressHeader";
 import { EmailSendError } from "./sendErrors";
 
 /** Our own header on every campaign send: the outreach_emails row id, so the reconciler can find exactly that message in Sent. */
+import { listUnsubscribeHeader } from "./render";
+
 export const SEND_ID_HEADER = "X-AgentSDR-Send-Id";
 
 async function jwtFor(subject: string, scopes: string[]) {
@@ -108,7 +110,7 @@ export async function buildRawEmailMessage(params: SendEmailParams): Promise<Buf
       ...(references && references.length ? { References: references.join(" ") } : {}),
       ...(unsubscribeUrl
         ? {
-            "List-Unsubscribe": `<${unsubscribeUrl}>`,
+            "List-Unsubscribe": listUnsubscribeHeader(unsubscribeUrl, from),
             // RFC 8058 one-click. Requires the endpoint to accept POST.
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
           }

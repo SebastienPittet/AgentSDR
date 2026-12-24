@@ -97,6 +97,16 @@ export function unsubscribePostUrl(leadEmail: string): string {
 }
 
 /**
+ * The List-Unsubscribe value: the one-click link first (what Gmail and Yahoo
+ * use), then a mailto: to the sending mailbox for mail apps that only offer
+ * email. An "unsubscribe" email back is honoured by the reply bridge
+ * (replyBridge.ts isUnsubscribeRequest).
+ */
+export function listUnsubscribeHeader(unsubscribeUrl: string, from: string): string {
+  return `<${unsubscribeUrl}>, <mailto:${from}?subject=unsubscribe>`;
+}
+
+/**
  * Substitutes the sending mailbox's signature into the body.
  *
  * The placeholder is %signature% rather than a {{...}} token on purpose:

@@ -31,6 +31,25 @@ export async function updateMailboxSettings(id: string, update: MailboxSettingsU
   return !!row;
 }
 
+/**
+ * Pauses a connected mailbox by hand: it stops sending (campaigns and
+ * automatic CRM follow-ups) until someone resumes it with the connection
+ * test. The same status the bounce pause uses (mailboxHealth.server.ts).
+ */
+export async function pauseMailbox(id: string, pausedBy: string | null): Promise<boolean> {
+  const when = new Date();
+  const [row] = await db
+    .update(mailboxes)
+    .set({
+      status: "disabled",
+      lastError: `Paused${pausedBy ? ` by ${pausedBy}` : ""} on ${when.toISOString().slice(0, 10)}. Use Resume to send again.`,
+      updatedAt: when,
+    })
+    .where(and(inOrg(mailboxes), eq(mailboxes.id, id), eq(mailboxes.status, "connected")))
+    .returning({ id: mailboxes.id });
+  return !!row;
+}
+
 export type ConnectMailboxResult =
   | { ok: true; mailboxId: string; status: "connected" }
   | { ok: false; error: string };
@@ -95,6 +114,7 @@ export async function connectMailbox(input: {
       .set({
         status: "connected",
         lastError: null,
+        consecutiveRefusals: 0,
         lastTestedAt: new Date(),
         lastHistoryId: test.historyId,
         displayName: input.displayName?.trim() || existing?.displayName || null,
