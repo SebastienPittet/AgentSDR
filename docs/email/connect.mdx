@@ -87,6 +87,19 @@ Bounces usually mean a list with bad or guessed addresses, so check the campaign
 
 Use the **...** menu on a row for **Test connection** (**Resume** on a paused mailbox), **Pause sending** and **Send test email** (connected mailboxes only), **Name and daily limit**, **Sending hours**, **Signature** and **Remove mailbox**. **Pause sending** stops a mailbox's campaign emails and automatic CRM follow-ups without removing it; its leads keep their place until you resume it. Removing a mailbox stops it sending, and emails scheduled from it do not go out.
 
+## Sending domains
+
+Below the mailboxes, **Sending domains** checks the DNS of each domain your mailboxes send from. Since 2024, Gmail and Yahoo expect these from any domain that sends cold email; without them, mail goes to spam or is refused.
+
+| Check | What it looks for |
+| --- | --- |
+| **MX** | The domain can receive mail, so replies and bounces reach you. |
+| **SPF** | Exactly one `v=spf1` record, and it includes Google (`include:_spf.google.com`). |
+| **DKIM** | A key at `google._domainkey`, Google Workspace's default. Set it up in the Google Admin console under **Apps → Google Workspace → Gmail → Authenticate email**. |
+| **DMARC** | One `v=DMARC1` record at `_dmarc` with a policy. `p=none` is enough to start. |
+
+Each check shows **Set up**, **Check** or **Missing**, what it found and what to change. DNS changes can take a while to show; use **Check again**. If the server running AgentSDR cannot reach DNS, every check says it could not be checked rather than reporting the records as missing. A DKIM key under a selector other than `google` is reported as **Check**, not **Missing**.
+
 ## Daily limit
 
 A new mailbox starts with the organization's **Emails per day, per mailbox** rule, which defaults to 30 (allowed 1 to 200). The table shows each mailbox's sent-today count against its own limit, and the queue never schedules more than that limit in a day.

@@ -11,6 +11,11 @@ Each release lists the database migrations it needs; see
 
 ### Added
 
+- **Sending domains check.** Email → Mailboxes shows, for each domain the
+  mailboxes send from, whether MX, SPF (one record, including Google), DKIM
+  (Google's `google` selector) and DMARC are set up, with what to change.
+  Read live from DNS (`GET /api/outreach/domains/check`); nothing stored.
+  No migration.
 - **Move finished leads to another campaign** (#24). On an email, LinkedIn or
   WhatsApp campaign's Sequence tab, **When a lead finishes** moves leads who
   reach the end without replying into another campaign on any channel, after

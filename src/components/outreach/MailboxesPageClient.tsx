@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/page/EmptyState";
 import { ACCOUNTS_PAGE_SIZE, AccountsFrame, AccountsNoMatch, AccountsPager, type AccountFilter } from "@/components/settings/AccountsOverview";
 import AddMailboxButton from "./AddMailboxButton";
 import MailboxTable from "./MailboxTable";
+import SendingDomainsCard from "./SendingDomainsCard";
 import type { mailboxes } from "@/lib/outreach/schema";
 
 type Mailbox = typeof mailboxes.$inferSelect;
@@ -109,6 +110,8 @@ export default function MailboxesPageClient({ mailboxes, sendGapMinutes }: { mai
       >
         {filtered.length === 0 ? <AccountsNoMatch noun="mailboxes" /> : <MailboxTable mailboxes={visible} sendGapMinutes={sendGapMinutes} />}
       </AccountsFrame>
+
+      <SendingDomainsCard />
     </div>
   );
 }
